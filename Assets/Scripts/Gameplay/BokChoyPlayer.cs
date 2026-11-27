@@ -47,6 +47,7 @@ public class BokChoyPlayer : MonoBehaviour
 
     float moveBlend, phase, seatBlend;
     bool seated;
+    bool cinematic;                      // 过场模式：交还相机控制权给 IntroDirector
     Vector3 seatPos;
     Quaternion seatRot;
 
@@ -146,6 +147,8 @@ public class BokChoyPlayer : MonoBehaviour
 
     void Update()
     {
+        if (cinematic) return;   // 过场期间完全交给 IntroDirector 驱动
+
         // —— 鼠标视角：pitch（上下）在 Update 里先更新 ——
         // yaw（左右/根节点旋转）放到 LateUpdate，避开 Animator 可能的覆盖
         yaw += Input.GetAxis("Mouse X") * mouseSensitivity;
@@ -295,4 +298,55 @@ public class BokChoyPlayer : MonoBehaviour
     }
 
     public bool IsSeated { get { return seated; } }
+
+    // ===== 供开场过场（IntroDirector）使用的接口 =====
+
+    public Transform CameraRig { get { return cameraRig; } }
+    public bool IsCinematic { get { return cinematic; } }
+
+    /// <summary>进入/退出过场：进入时把相机从角色身上摘下，退出时装回眼睛位置</summary>
+    public void SetCinematicMode(bool on)
+    {
+        cinematic = on;
+        if (on)
+        {
+            if (cameraRig != null) cameraRig.SetParent(null, true);
+            // 过场要看得到角色本体，临时把身体层加回相机
+            if (cam != null) cam.cullingMask |= (1 << SelfLayer);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+        else
+        {
+            if (cameraRig != null)
+            {
+                cameraRig.SetParent(transform, false);
+                cameraRig.localPosition = new Vector3(0f, eyeHeight, 0.12f);
+                cameraRig.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+            }
+            if (cam != null) cam.cullingMask &= ~(1 << SelfLayer);
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+    }
+
+    /// <summary>立刻坐到指定位置（不带动画过渡），供过场开场使用</summary>
+    public void ForceSit(Vector3 pos, Quaternion rot)
+    {
+        seated = true;
+        seatBlend = 1f;
+        seatPos = pos;
+        seatRot = rot;
+        transform.position = pos;
+        yaw = rot.eulerAngles.y;
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        if (animator != null) animator.enabled = false;
+        ApplySeatPose();
+    }
+
+    /// <summary>立刻起身（过场结尾调用）</summary>
+    public void StandUpNow()
+    {
+        StandUp();
+    }
 }
