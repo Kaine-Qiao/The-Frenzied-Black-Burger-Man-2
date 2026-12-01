@@ -28,10 +28,10 @@ public class IntroDirector : MonoBehaviour
     public Vector3 feedPanelFullSize = Vector3.one;
 
     [Header("时间轴（秒）")]
-    public float tBedroom = 9f;     // 卧室现场时长
-    public float tDoor = 5f;        // 门口时长
-    public float tZoom = 1.8f;      // 收缩成新闻排版的时长
-    public float tHold = 3.6f;      // 新闻排版停留
+    public float tBedroom = 8f;     // 主持人开场后，右侧切卧室现场
+    public float tDoor = 6f;        // 右侧切公寓门口
+    public float tZoom = 0f;        // 保留字段，新闻排版从开场即固定
+    public float tHold = 8f;        // 双视窗新闻排版停留
     public float tPullBack = 7f;    // 主相机拉远
     public float tToEye = 2.4f;     // 起身后相机回到眼睛
 
@@ -42,6 +42,18 @@ public class IntroDirector : MonoBehaviour
     float T1, T2, T3, T4, T5, T6;
     bool cutDone, stood;
     Transform rig;
+    TextMesh subtitle;
+    int subtitleIndex = -1;
+
+    // 与新闻画面同步的口播字幕，后续配音可直接沿用这份文本与时间段
+    static readonly string[] Lines = {
+        "各位观众晚上好，欢迎收看黑堡客新闻。",
+        "本市近日发生一起室内凶杀案，一名住户被发现在自家卧室内遇害。",
+        "现场情况惨烈，警方已封锁案发区域，并展开全面勘查。",
+        "据警方通报，犯罪嫌疑人作案后逃离现场，目前仍在逃。",
+        "案件正在进一步侦办中，警方呼吁知情市民积极提供线索。"
+    };
+    static readonly float[] LineStart = { 0f, 3.5f, 8f, 14f, 19f };
 
     void Start()
     {
@@ -74,9 +86,19 @@ public class IntroDirector : MonoBehaviour
         {
             feedPanelWidePos = feedPanel.localPosition;
             feedPanelWideSize = feedPanel.localScale;
-            // 开场先让现场画面填满整个新闻画面
-            feedPanel.localPosition = feedPanelFullPos;
-            feedPanel.localScale = feedPanelFullSize;
+        }
+
+        // 右侧小屏开场显示卧室现场，8 秒后仍由既有切镜逻辑切到门口
+        if (feedCamBedroom != null) feedCamBedroom.enabled = true;
+        if (feedCamDoor != null) feedCamDoor.enabled = false;
+
+        var subGo = GameObject.Find("NewsSubtitle");
+        if (subGo != null) subtitle = subGo.GetComponent<TextMesh>();
+        if (subtitle != null && font != null)
+        {
+            subtitle.font = font;
+            var sr = subtitle.GetComponent<MeshRenderer>();
+            if (sr != null) sr.sharedMaterial = font.material;
         }
 
         T1 = tBedroom;                 // 切门口
@@ -98,6 +120,18 @@ public class IntroDirector : MonoBehaviour
 
         t += Time.deltaTime;
 
+        // 字幕按新闻口播节奏逐句替换
+        for (int i = Lines.Length - 1; i >= 0; i--)
+        {
+            if (t < LineStart[i]) continue;
+            if (subtitleIndex != i)
+            {
+                subtitleIndex = i;
+                if (subtitle != null) subtitle.text = Lines[i];
+            }
+            break;
+        }
+
         // 1 → 2：切镜头
         if (!cutDone && t >= T1)
         {
@@ -107,7 +141,7 @@ public class IntroDirector : MonoBehaviour
         }
 
         // 2 → 3：现场画面收缩，露出新闻联播排版
-        if (feedPanel != null && t >= T2)
+        if (feedPanel != null && tZoom > 0.01f && t >= T2)
         {
             float k = Smooth(Mathf.Clamp01((t - T2) / tZoom));
             feedPanel.localScale = Vector3.Lerp(feedPanelFullSize, feedPanelWideSize, k);

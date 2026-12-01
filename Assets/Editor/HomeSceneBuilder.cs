@@ -9,15 +9,15 @@ using UnityEditor.SceneManagement;
 /// </summary>
 public static class HomeSceneBuilder
 {
-    const string ModelPath = "Assets/Models/Home/PolicemanHome.fbx";
-    const string ScenePath = "Assets/Scenes/PolicemanHome.unity";
+    const string ModelPath = "Assets/模型/房屋/菠菜警官的家.fbx";
+    const string ScenePath = "Assets/场景/菠菜警官的家.unity";
 
     static readonly HashSet<string> DoorNames = new HashSet<string>
     {
         "DOOR_Front", "DOOR_Master", "DOOR_Bath", "DOOR_Kid", "DOOR_Laundry", "DOOR_GarageInterior"
     };
 
-    [MenuItem("Tools/疯狂黑堡客/搭建菠菜警官的家")]
+    // 由 GameSetup 自动调用，不再保留手动菜单入口。
     public static void Build()
     {
         var model = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
@@ -29,7 +29,7 @@ public static class HomeSceneBuilder
 
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-        var root = new GameObject("HOME_ROOT");
+        var root = new GameObject("房屋总根");
         var house = (GameObject)PrefabUtility.InstantiatePrefab(model, root.transform);
         house.transform.localPosition = Vector3.zero;
 
@@ -75,7 +75,7 @@ public static class HomeSceneBuilder
 
     static void SetupLights(GameObject house)
     {
-        var moonGo = new GameObject("MoonLight");
+        var moonGo = new GameObject("月光");
         var moon = moonGo.AddComponent<Light>();
         moon.type = LightType.Directional;
         moon.color = new Color(0.55f, 0.65f, 1f);

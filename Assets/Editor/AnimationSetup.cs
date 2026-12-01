@@ -7,7 +7,7 @@ using UnityEngine;
 
 /// <summary>
 /// 自动接线动画（Unity 2021 兼容版）：
-/// 1. 把 Assets/Animations 下的 fbx 强制导入为 Humanoid（关键：只有 Humanoid 片段
+/// 1. 把 Assets/动画 下的 fbx 强制导入为 Humanoid（关键：只有 Humanoid 片段
 ///    才能通过 Avatar 重定向到主角那套完全不同的骨架）
 /// 2. 按 fbx 文件名匹配 Idle / Walk / Run 片段
 /// 3. 生成 Speed 混合树 AnimatorController
@@ -15,7 +15,7 @@ using UnityEngine;
 /// </summary>
 public static class AnimationSetup
 {
-    const string CtrlPath = "Assets/Animations/BokChoyAnimator.controller";
+    const string CtrlPath = "Assets/动画/菠菜警官控制器.controller";
     const string LogPath = "Library/anims.log";
 
     [InitializeOnLoadMethod]
@@ -24,8 +24,7 @@ public static class AnimationSetup
         EditorApplication.delayCall += Run;
     }
 
-    [MenuItem("Tools/连接角色动画")]
-    public static void RunMenu() { Run(); }
+    // 保留给既有自动流程调用；不再暴露重复的手动菜单。
 
     static void Run()
     {
@@ -34,8 +33,8 @@ public static class AnimationSetup
         var sb = new StringBuilder();
         try
         {
-            // —— 阶段 1：把 Assets/Animations 下所有 fbx 强制设为 Humanoid ——
-            string[] animFbxFiles = Directory.GetFiles("Assets/Animations", "*.fbx", SearchOption.AllDirectories);
+            // —— 阶段 1：把 Assets/动画 下所有 fbx 强制设为 Humanoid ——
+            string[] animFbxFiles = Directory.GetFiles("Assets/动画", "*.fbx", SearchOption.AllDirectories);
             foreach (var fbx in animFbxFiles)
             {
                 var imp = AssetImporter.GetAtPath(fbx) as ModelImporter;
@@ -162,7 +161,7 @@ public static class AnimationSetup
 
     static AnimationClip FindClip(StringBuilder sb, params string[] keywords)
     {
-        string[] allFbx = Directory.GetFiles("Assets/Animations", "*.fbx", SearchOption.TopDirectoryOnly);
+        string[] allFbx = Directory.GetFiles("Assets/动画", "*.fbx", SearchOption.TopDirectoryOnly);
         foreach (var fbx in allFbx)
         {
             string fbxNameNoExt = Path.GetFileNameWithoutExtension(fbx).ToLower();

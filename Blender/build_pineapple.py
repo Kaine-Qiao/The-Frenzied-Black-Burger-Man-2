@@ -10,7 +10,7 @@ import numpy as np
 from mathutils import Vector
 
 PROJECT = r"D:\Psionic Dawn\The Frenzied Black Burger Man 2"
-SRC_FBX = os.path.join(PROJECT, "Assets", "Models", "Characters", "BokChoyOfficer_Game.fbx")
+SRC_FBX = os.path.join(PROJECT, "Assets", "Models", "Characters", "菠菜警官_游戏版.fbx")
 OUT_FBX = os.path.join(PROJECT, "Assets", "素材文件夹", "菠萝主持人", "PineappleHost.fbx")
 TEX_PNG = os.path.join(PROJECT, "Assets", "素材文件夹", "菠萝主持人", "textures", "Pineapple_Diffuse.png")
 PREVIEW = os.path.join(PROJECT, "Blender", "pineapple_preview.png")

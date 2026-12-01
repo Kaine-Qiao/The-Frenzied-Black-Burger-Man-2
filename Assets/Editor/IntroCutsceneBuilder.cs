@@ -13,28 +13,32 @@ using UnityEngine;
 /// </summary>
 public static class IntroCutsceneBuilder
 {
-    const string ScenePath = "Assets/Scenes/PolicemanHome.unity";
-    const string VictimModel = "Assets/Models/Home/VictimHome.fbx";
+    const string ScenePath = "Assets/场景/菠菜警官的家.unity";
+    const string VictimModel = "Assets/模型/房屋/受害者住宅.fbx";
+    const string HostModel = "Assets/素材文件夹/菠萝主持人/PineappleHost.fbx";
     const string LogPath = "Library/intro_build.log";
-    const string MatDir = "Assets/Materials/Intro";
+    const string MatDir = "Assets/材质/开场";
 
     static StringBuilder sb = new StringBuilder();
 
-    [MenuItem("Tools/疯狂黑堡客/搭建开场过场")]
+    // 由 IntroAutoBuild 在源码更新后自动调用，不再保留重复的手动 Tools 菜单。
     public static void Build()
     {
         sb = new StringBuilder();
         try
         {
-            EnsureFolder("Assets/Materials");
+            EnsureFolder("Assets/材质");
             EnsureFolder(MatDir);
-            EnsureFolder("Assets/RenderTextures");
+            EnsureFolder("Assets/渲染纹理");
 
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            var old = GameObject.Find("IntroCutscene");
+            var old = GameObject.Find("开场过场");
             if (old != null) Object.DestroyImmediate(old);
 
-            var rootGo = new GameObject("IntroCutscene");
+            var rootGo = new GameObject("开场过场");
+            var cinematicRoot = GameObject.Find("90_过场");
+            if (cinematicRoot == null) cinematicRoot = new GameObject("90_过场");
+            rootGo.transform.SetParent(cinematicRoot.transform, false);
             var root = rootGo.transform;
 
             // ================= 电视 =================
@@ -111,12 +115,13 @@ public static class IntroCutsceneBuilder
             float alongHalfD = Mathf.Abs(tvB.extents.x * dir.x) + Mathf.Abs(tvB.extents.z * dir.z);
             float screenW = Mathf.Max(0.6f, faceHalfW * 1.8f);
             float screenH = Mathf.Max(0.34f, tvB.extents.y * 1.8f);
-            Vector3 screenCenter = tvCenter + dir * (alongHalfD + 0.012f);
+            // 沙发在房间内，电视可见屏幕必须位于柜体朝房间的一面，不能放到靠墙一侧。
+            Vector3 screenCenter = tvCenter - dir * (alongHalfD + 0.012f);
             sb.AppendLine("screenW=" + screenW + " screenH=" + screenH + " screenCenter=" + screenCenter);
 
             // 电视屏幕（显示新闻 RenderTexture）
-            var rtNews = RTAsset("Assets/RenderTextures/RT_News.renderTexture", 1920, 1080);
-            var rtFeed = RTAsset("Assets/RenderTextures/RT_Feed.renderTexture", 1280, 720);
+            var rtNews = RTAsset("Assets/渲染纹理/新闻画面.renderTexture", 1920, 1080);
+            var rtFeed = RTAsset("Assets/渲染纹理/现场画面.renderTexture", 1280, 720);
 
             var matScreen = MatAsset("M_Screen", Color.white, "Unlit/Texture");
             matScreen.mainTexture = rtNews;
@@ -126,7 +131,7 @@ public static class IntroCutsceneBuilder
             sb.AppendLine("screen-created");
 
             // ================= 受害人现场舞台 =================
-            var stage = new GameObject("VictimStage").transform;
+            var stage = new GameObject("受害者住宅舞台").transform;
             stage.SetParent(root, false);
             stage.position = new Vector3(400f, -400f, 0f);
 
@@ -147,18 +152,34 @@ public static class IntroCutsceneBuilder
             }
             else sb.AppendLine("victim-home-MISSING");
 
-            // 找床
+            // 找床：先按名称，再按床垫的水平尺寸和离地高度识别；绝不因识别失败删除用户住宅。
             Renderer bedR = null; float bestVol = 0f;
             if (victim != null)
             {
                 foreach (var r in victim.GetComponentsInChildren<Renderer>(true))
                 {
                     string n = r.name.ToLowerInvariant();
-                    if (n.Contains("bed") || n.Contains("床"))
+                    if (n.Contains("bed") || n.Contains("mattress") || n.Contains("床"))
                     {
                         var b = r.bounds;
                         float v = b.size.x * b.size.y * b.size.z;
                         if (v > bestVol) { bestVol = v; bedR = r; }
+                    }
+                }
+                if (bedR == null)
+                {
+                    float bestScore = float.MaxValue;
+                    foreach (var r in victim.GetComponentsInChildren<Renderer>(true))
+                    {
+                        var b = r.bounds;
+                        float w = Mathf.Max(b.size.x, b.size.z);
+                        float d = Mathf.Min(b.size.x, b.size.z);
+                        float floorOffset = b.min.y - stage.position.y;
+                        if (w < 1.5f || w > 3.2f || d < 0.8f || d > 2.4f) continue;
+                        if (b.size.y < 0.08f || b.size.y > 0.9f) continue;
+                        if (floorOffset < 0.15f || floorOffset > 1.1f) continue;
+                        float score = Mathf.Abs(w - 2.0f) + Mathf.Abs(d - 1.6f) + b.size.y;
+                        if (score < bestScore) { bestScore = score; bedR = r; }
                     }
                 }
             }
@@ -171,8 +192,7 @@ public static class IntroCutsceneBuilder
             }
             else
             {
-                sb.AppendLine("bed=NOT-FOUND 使用程序化卧室");
-                if (victim != null) { Object.DestroyImmediate(victim); victim = null; }
+                sb.AppendLine("bed=NOT-FOUND 保留用户住宅并补充兜底床");
                 BuildFallbackBedroom(stage, out bedCenter, out bedTop, out bedB);
             }
 
@@ -180,16 +200,16 @@ public static class IntroCutsceneBuilder
                             bedB.size.x > bedB.size.z);
 
             // ================= 公寓门口 =================
-            var doorRoot = new GameObject("DoorSet").transform;
+            var doorRoot = new GameObject("公寓门口布景").transform;
             doorRoot.SetParent(root, false);
             doorRoot.position = stage.position + new Vector3(26f, 0f, 0f);
-            BuildDoorSet(doorRoot);
+            Build公寓门口布景(doorRoot);
 
             // ================= 新闻演播室 =================
-            var studio = new GameObject("NewsStudio").transform;
+            var studio = new GameObject("新闻演播室").transform;
             studio.SetParent(root, false);
             studio.position = new Vector3(700f, -700f, 0f);
-            var feedPanel = BuildNewsStudio(studio, rtFeed);
+            var feedPanel = Build新闻演播室(studio, rtFeed);
 
             // ================= 相机 =================
             float fov = 42f;
@@ -204,12 +224,13 @@ public static class IntroCutsceneBuilder
             // ================= 主相机机位 =================
             float mainFov = 70f;
             float tvDist = (screenH * 0.5f) / Mathf.Tan(mainFov * 0.5f * Mathf.Deg2Rad) * 0.9f;
-            var poseClose = new GameObject("Pose_TVClose").transform;
+            var poseClose = new GameObject("机位_电视特写").transform;
             poseClose.SetParent(root, false);
-            poseClose.position = screenCenter + dir * tvDist;
-            poseClose.rotation = Quaternion.LookRotation(-dir);
+            // 相机同样位于房间一侧，朝电视方向看；旧版 +dir 会把相机推到墙外。
+            poseClose.position = screenCenter - dir * tvDist;
+            poseClose.rotation = Quaternion.LookRotation(dir);
 
-            var poseBack = new GameObject("Pose_SofaBack").transform;
+            var poseBack = new GameObject("机位_沙发背影").transform;
             poseBack.SetParent(root, false);
             Vector3 backPos = sitPos + Vector3.up * 1.28f - dir * 2.35f;
             Vector3 backTarget = sitPos + Vector3.up * 0.58f + dir * 1.45f;
@@ -236,13 +257,13 @@ public static class IntroCutsceneBuilder
             EditorSceneManager.SaveScene(scene, ScenePath);
             sb.AppendLine("result=OK");
             File.WriteAllText(LogPath, sb.ToString());
-            Debug.Log("[IntroCutscene] 完成\n" + sb);
+            Debug.Log("[开场过场] 完成\n" + sb);
         }
         catch (System.Exception e)
         {
             sb.AppendLine("FAIL " + e);
             File.WriteAllText(LogPath, sb.ToString());
-            Debug.LogError("[IntroCutscene] " + e);
+            Debug.LogError("[开场过场] " + e);
         }
     }
 
@@ -360,7 +381,7 @@ public static class IntroCutsceneBuilder
     }
 
     // ==================== 公寓门口 ====================
-    static void BuildDoorSet(Transform root)
+    static void Build公寓门口布景(Transform root)
     {
         var matWall = MatAsset("M_Wall", new Color(0.35f, 0.33f, 0.30f), "Unlit/Color");
         var matDoor = MatAsset("M_Door", new Color(0.22f, 0.14f, 0.10f), "Unlit/Color");
@@ -387,7 +408,7 @@ public static class IntroCutsceneBuilder
     }
 
     // ==================== 新闻演播室 ====================
-    static Transform BuildNewsStudio(Transform root, RenderTexture rtFeed)
+    static Transform Build新闻演播室(Transform root, RenderTexture rtFeed)
     {
         var matBack = MatAsset("M_NewsBack", new Color(0.05f, 0.09f, 0.19f), "Unlit/Color");
         var matDesk = MatAsset("M_NewsDesk", new Color(0.22f, 0.12f, 0.08f), "Unlit/Color");
@@ -407,18 +428,36 @@ public static class IntroCutsceneBuilder
         Box(root, "FeedBorder", new Vector3(2.5f, 0.5f, 2.04f), Quaternion.identity,
             new Vector3(8.9f, 5.1f, 0.03f), matBack);
 
-        // 主持人（左）
-        var host = new GameObject("Host").transform;
-        host.SetParent(root, false);
-        host.localPosition = new Vector3(-3.55f, -1.55f, 2.55f);
-        Box(host, "Torso", new Vector3(0f, 0.78f, 0f), Quaternion.identity, new Vector3(0.70f, 0.95f, 0.42f), matSuit);
-        Box(host, "Shirt", new Vector3(0f, 0.90f, 0.21f), Quaternion.identity, new Vector3(0.22f, 0.62f, 0.02f), matShirt);
-        Box(host, "Tie", new Vector3(0f, 0.86f, 0.225f), Quaternion.identity, new Vector3(0.07f, 0.40f, 0.01f), matRed);
-        Prim(host, "Neck", PrimitiveType.Cylinder, Vector3.zero, Quaternion.identity, new Vector3(0.12f, 0.06f, 0.12f), matSkin)
-            .transform.localPosition = new Vector3(0f, 1.30f, 0f);
-        Prim(host, "Head", PrimitiveType.Sphere, Vector3.zero, Quaternion.identity, new Vector3(0.30f, 0.35f, 0.30f), matSkin)
-            .transform.localPosition = new Vector3(0f, 1.55f, 0f);
-        Box(host, "Hair", new Vector3(0f, 1.68f, -0.02f), Quaternion.identity, new Vector3(0.33f, 0.14f, 0.33f), matHair);
+        // 菠萝主持人（左）：使用与菠菜警官同画风的正式模型
+        var hostAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HostModel);
+        if (hostAsset == null)
+        {
+            AssetDatabase.ImportAsset(HostModel, ImportAssetOptions.ForceSynchronousImport);
+            hostAsset = AssetDatabase.LoadAssetAtPath<GameObject>(HostModel);
+        }
+        if (hostAsset != null)
+        {
+            var host = (GameObject)PrefabUtility.InstantiatePrefab(hostAsset, root);
+            host.name = "菠萝主持人";
+            host.transform.localPosition = new Vector3(-3.75f, -3.15f, 2.15f);
+            host.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            host.transform.localScale = Vector3.one * 1.45f;
+            // Blender 静态导出后，Body 保留旧骨骼空间，Head 使用 Z-up 网格。
+            // 显式归一化两个子物体，避免父级旋转后身体躺倒、头身分离。
+            var hostBody = host.transform.Find("Body");
+            var hostHead = host.transform.Find("Head");
+            if (hostBody != null)
+            {
+                hostBody.localPosition = Vector3.zero;
+                hostBody.localRotation = Quaternion.Euler(270f, 0f, 0f);
+            }
+            if (hostHead != null) hostHead.localRotation = Quaternion.Euler(270f, 0f, 0f);
+            foreach (var c in host.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+        }
+        else
+        {
+            Debug.LogWarning("[开场过场] 找不到菠萝主持人模型：" + HostModel);
+        }
 
         // 主播台
         Box(root, "Desk", new Vector3(-3.3f, -1.62f, 2.15f), Quaternion.identity, new Vector3(7.4f, 1.05f, 1.9f), matDesk);
@@ -426,8 +465,10 @@ public static class IntroCutsceneBuilder
 
         // 底部标题条
         Box(root, "HeadlineBar", new Vector3(0f, -3.62f, 5.6f), Quaternion.identity, new Vector3(15.4f, 1.02f, 0.1f), matRed);
-        Text3D(root, "Headline", "本市一男子于家中卧室遇害　警方已封锁现场展开调查", 0.115f, Color.white,
-               new Vector3(-1.2f, -3.60f, 5.52f), Quaternion.identity, TextAnchor.MiddleLeft);
+        Text3D(root, "Headline", "室内凶杀案｜嫌疑人仍在逃", 0.095f, Color.white,
+               new Vector3(0f, -3.60f, 5.52f), Quaternion.identity, TextAnchor.MiddleCenter);
+        Text3D(root, "NewsSubtitle", "各位观众晚上好，欢迎收看黑堡客新闻。", 0.082f, Color.white,
+               new Vector3(0f, -4.48f, 5.50f), Quaternion.identity, TextAnchor.MiddleCenter);
 
         // 台标 / LIVE
         Text3D(root, "Station", "黑堡客新闻", 0.11f, new Color(0.85f, 0.88f, 0.95f),

@@ -9,8 +9,8 @@ using UnityEngine;
 /// </summary>
 public static class GameSetup
 {
-    const string ScenePath = "Assets/Scenes/PolicemanHome.unity";
-    const string ModelPath = "Assets/Models/Characters/BokChoyOfficer_Game.fbx";
+    const string ScenePath = "Assets/场景/菠菜警官的家.unity";
+    const string ModelPath = "Assets/模型/角色/菠菜警官_游戏版.fbx";
     const string DoneFlag = "Library/gamesetup.done";
     const string LogPath = "Library/gamesetup.log";
 
@@ -50,7 +50,7 @@ public static class GameSetup
             pos.y = 0.05f;
 
             var go = (GameObject)Object.Instantiate(model, pos, Quaternion.Euler(0f, 180f, 0f));
-            go.name = "BokChoyPlayer";
+            go.name = "菠菜警官";
             go.tag = "Player";
 
             var cc = go.GetComponent<CharacterController>();
@@ -66,7 +66,7 @@ public static class GameSetup
 
             var player = go.AddComponent<BokChoyPlayer>();
 
-            var seat = new GameObject("SofaSeat");
+            var seat = new GameObject("沙发座位");
             seat.transform.position = new Vector3(2.2f, 0.04f, 1.1f);
             seat.transform.rotation = Quaternion.identity;
             var sofa = seat.AddComponent<SofaSeat>();
